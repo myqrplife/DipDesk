@@ -17,8 +17,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: '1.24.x'
           cache: false
@@ -28,8 +28,8 @@ jobs:
   mac:
     runs-on: macos-15-intel # Apple Silicon runners are often queued for long; this one builds both kinds
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: '1.24.x'
           cache: false
@@ -39,7 +39,7 @@ jobs:
           DIPDESK_NO_BLE: "1" # a test program may not touch Bluetooth on macOS
       - name: Build DipDesk.app and the .dmg
         run: sh installer/mac/build-mac.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: DipDesk-Mac
           path: dist/DipDesk-*-Mac.dmg
