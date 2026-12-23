@@ -156,10 +156,14 @@ th { color: var(--muted); font-size: 14px; } td:first-child, th:first-child { te
 #layer { position: fixed; inset: 0; background: rgb(0 0 0 / .6); display: grid; place-items: center; z-index: 5; }
 .sheet { background: var(--bg); border: 1px solid var(--edge); border-top: 3px solid var(--accent); max-width: 760px; width: calc(100% - 60px); max-height: calc(100% - 60px); overflow: auto; padding: 22px 26px 26px; }
 .sheet h2 { margin-bottom: 6px; } .sheet p { margin: 10px 0; color: var(--para); } .sheet h4 { color: var(--accent-text); font-size: 15px; font-weight: 500; margin: 18px 0 6px; }
-.bands { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px; }
-.bands button { border: 1px solid var(--edge); background: var(--panel); padding: 8px 12px; font-weight: 700; font-size: 18px; color: var(--strong); }
+.bands { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.bands button { border: 1px solid var(--edge); background: var(--panel); padding: 8px 12px; font-weight: 700; font-size: 18px; color: var(--strong); text-align: left; }
 .bands button small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); } .bands button small.warn { color: var(--warn); }
 .bands button:hover, .bands button.sel { border-color: var(--accent); color: var(--accent-text); }
+.bands button.custom { border-style: dashed; border-color: var(--accent); }
+.bands .edge { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; color: var(--muted); font-weight: 400; }
+.bands .edge button.tiny { font-size: 10px; padding: 2px 5px; margin-left: 2px; background: var(--panel); border: 1px solid var(--edge); color: var(--muted); border-radius: 3px; cursor: pointer; font-weight: 600; }
+.bands .edge button.tiny:hover { color: var(--accent); border-color: var(--accent); }
 .acts { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
 .connect { margin: auto; width: min(1040px, 100%); padding: 30px; }
 .connect .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 44px; } .connect .cols h3 { margin-top: 8px; }

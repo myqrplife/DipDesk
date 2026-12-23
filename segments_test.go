@@ -4,7 +4,7 @@ import "testing"
 
 func TestModeSegments(t *testing.T) {
 	for region := 1; region <= 3; region++ {
-		for _, b := range bandsFor(region) {
+		for _, b := range bandsFor(region, nil) {
 			for m := 1; m < 6; m++ {
 				f, in := b.Modes[m], false
 				for _, s := range b.Segs[m] {

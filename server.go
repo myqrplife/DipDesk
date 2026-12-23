@@ -291,7 +291,7 @@ func (a *App) apiState(*http.Request) (any, error) {
 	for _, c := range a.cals {
 		cals = append(cals, calInfo{c.ID, c.Name, c.Lo, c.Hi, c.Points, c.Created, c.HasThru})
 	}
-	st["cals"], st["settings"], st["bands"] = cals, a.settings, bandsFor(a.settings.Region)
+	st["cals"], st["settings"], st["bands"] = cals, a.settings, bandsFor(a.settings.Region, a.settings.BandEdges)
 	st["groups"], st["modes"], st["coax"], st["calRanges"] = groupNames, modeNames, coaxTable, calRanges
 	st["outDir"], st["dataDir"] = a.outDir, a.store.dir()
 	return st, nil
@@ -539,7 +539,7 @@ func (a *App) apiMulti(r *http.Request) (any, error) {
 		return nil, userError("bad request")
 	}
 	a.mu.Lock()
-	b, z0 := bandsFor(a.settings.Region)[q.Band], float64(a.settings.Ref)
+	b, z0 := bandsFor(a.settings.Region, a.settings.BandEdges)[q.Band], float64(a.settings.Ref)
 	a.mu.Unlock()
 	s11, _, u, err := a.sweep(r.Context(), b.Lo, b.Hi, 101, 1, false, b.Lo, b.Hi)
 	if err != nil {
