@@ -1,4 +1,4 @@
-//go:build !windows && !linux
+//go:build !windows && !linux && !darwin
 
 package main
 
@@ -29,3 +29,8 @@ func openFolder(d string) error            { return nil }
 func documentsDir() string                 { h, _ := os.UserHomeDir(); return h }
 
 const noBrowser = "DipDesk needs a web browser."
+
+// quietLimit: how long the window may stay silent before DipDesk stops.
+const quietLimit = 180e9 // 3 minutes, in nanoseconds
+
+func closeWindow() {}

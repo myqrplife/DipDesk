@@ -82,10 +82,11 @@ func main() {
 		}
 	}
 	for !closed { // stop when its tab has gone quiet
-		time.Sleep(10 * time.Second)
+		time.Sleep(min(10*time.Second, quietLimit/4))
 		app.mu.Lock()
-		closed = time.Since(app.lastSeen) > 3*time.Minute
+		closed = time.Since(app.lastSeen) > quietLimit
 		app.mu.Unlock()
 	}
 	app.disconnect()
+	closeWindow()
 }

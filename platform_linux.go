@@ -279,3 +279,8 @@ var held *os.File
 func startURL(a *App) string { return a.ticket() }
 
 const noBrowser = "DipDesk needs a web browser, such as Chromium or Firefox. None could be started."
+
+// quietLimit: how long the window may stay silent before DipDesk stops.
+const quietLimit = 3 * time.Minute
+
+func closeWindow() {}

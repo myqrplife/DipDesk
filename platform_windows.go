@@ -191,3 +191,8 @@ func documentsDir() string {
 }
 
 const noBrowser = "DipDesk needs the Microsoft Edge WebView2 Runtime, or a web browser. Neither could be started."
+
+// quietLimit: how long the window may stay silent before DipDesk stops.
+const quietLimit = 180e9 // 3 minutes, in nanoseconds
+
+func closeWindow() {}
