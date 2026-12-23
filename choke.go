@@ -47,9 +47,9 @@ type chokeState struct {
 }
 
 // chokeBands: 160m to 10m, then 6m and 2m.
-func chokeBands(region int) []chokeRow {
+func chokeBands(region int, edges map[string][2]float64) []chokeRow {
 	var out []chokeRow
-	for _, b := range bandsFor(region) {
+	for _, b := range bandsFor(region, edges) {
 		if b.Group == 0 || b.Name == "6m" || b.Name == "2m" {
 			g := 0
 			if b.Group != 0 {
@@ -62,7 +62,7 @@ func chokeBands(region int) []chokeRow {
 }
 
 func (a *App) chokeReset() {
-	rows := chokeBands(a.settings.Region)
+	rows := chokeBands(a.settings.Region, a.settings.BandEdges)
 	a.choke = &chokeState{rows: rows, jig: make([][3]complex128, len(rows)), jigBad: make([][2]bool, len(rows))}
 }
 
@@ -73,7 +73,7 @@ func (a *App) chokeGroups(rows []chokeRow) [2]chokeGroup {
 		g[k].Lo = math.Inf(1)
 	}
 	for _, r := range rows {
-		b := bandsFor(a.settings.Region)[r.Band]
+		b := bandsFor(a.settings.Region, a.settings.BandEdges)[r.Band]
 		g[r.Group].Lo, g[r.Group].Hi = math.Min(g[r.Group].Lo, b.Lo), math.Max(g[r.Group].Hi, b.Hi)
 	}
 	for k := range g {

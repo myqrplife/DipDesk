@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"net"
@@ -293,7 +294,7 @@ func (a *App) apiState(*http.Request) (any, error) {
 	for _, c := range a.cals {
 		cals = append(cals, calInfo{c.ID, c.Name, c.Lo, c.Hi, c.Points, c.Created, c.HasThru})
 	}
-	st["cals"], st["settings"], st["bands"] = cals, a.settings, bandsFor(a.settings.Region)
+	st["cals"], st["settings"], st["bands"] = cals, a.settings, bandsFor(a.settings.Region, a.settings.BandEdges)
 	st["groups"], st["modes"], st["coax"], st["calRanges"] = groupNames, modeNames, coaxTable, calRanges
 	st["outDir"], st["dataDir"] = a.outDir, a.store.dir()
 	return st, nil
@@ -371,8 +372,23 @@ func (a *App) apiConnect(r *http.Request) (any, error) {
 func (a *App) apiSettings(r *http.Request) (any, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return nil, userError("bad request")
+	}
+	// Go's json.Unmarshal merges map keys into an existing non-nil map, so a
+	// client that drops an entry (e.g. RESET clearing a band override) would
+	// leave the old key in place. For every map the request explicitly names,
+	// nil the target first so the decode replaces the map wholesale.
+	var probe map[string]json.RawMessage
+	if json.Unmarshal(body, &probe) != nil {
+		return nil, userError("bad request")
+	}
 	v := a.settings // fields not sent keep their value
-	if json.NewDecoder(r.Body).Decode(&v) != nil {
+	if _, ok := probe["bandEdges"]; ok {
+		v.BandEdges = nil
+	}
+	if json.Unmarshal(body, &v) != nil {
 		return nil, userError("bad request")
 	}
 	v.clean()
@@ -541,7 +557,7 @@ func (a *App) apiMulti(r *http.Request) (any, error) {
 		return nil, userError("bad request")
 	}
 	a.mu.Lock()
-	b, z0 := bandsFor(a.settings.Region)[q.Band], float64(a.settings.Ref)
+	b, z0 := bandsFor(a.settings.Region, a.settings.BandEdges)[q.Band], float64(a.settings.Ref)
 	a.mu.Unlock()
 	s11, _, u, err := a.sweep(r.Context(), b.Lo, b.Hi, 101, 1, false, b.Lo, b.Hi)
 	if err != nil {

@@ -6,6 +6,7 @@ package main
 import (
 	"math"
 	"math/cmplx"
+	"strconv"
 )
 
 const (
@@ -34,11 +35,13 @@ var edgeOverrides = [][4]float64{
 
 type BandInfo struct {
 	Band
+	DefLo float64    `json:"defLo"` // ITU-region default lo/hi, before any bandEdges override
+	DefHi float64    `json:"defHi"`
 	Modes [6]float64 `json:"modes"` // target for BAND, CW, DIGITAL, SSB, AM, FM; 0 = not used
 	Segs  [6][]Seg   `json:"segs"`  // where each of those modes sits in the band
 }
 
-func bandsFor(region int) []BandInfo {
+func bandsFor(region int, edges map[string][2]float64) []BandInfo {
 	if region < 1 || region > 3 {
 		region = 2
 	}
@@ -48,6 +51,10 @@ func bandsFor(region int) []BandInfo {
 			if int(o[0]) == i && int(o[1]) == region {
 				b.Lo, b.Hi = o[2], o[3]
 			}
+		}
+		out[i].DefLo, out[i].DefHi = b.Lo, b.Hi
+		if e, ok := edges[strconv.Itoa(i)]; ok {
+			b.Lo, b.Hi = e[0], e[1]
 		}
 		out[i].Band = b
 		out[i].Modes[0] = b.Lo + math.Floor((b.Hi-b.Lo)/2)
