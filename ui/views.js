@@ -219,7 +219,7 @@ VIEWS.multi = {
   help: ["Good for fan dipoles, end-fed wires and verticals: see every band of a group together. Click a band to open it in Antenna Check.",
     "#BAND LIST", "Sweeps the bands one at a time and shows the best SWR and its frequency in each. This is the more exact view, because all the points go inside the bands.",
     "#SINGLE SWEEP", "One sweep from the lowest band of the group to the highest, on one chart, with every band shaded. It also shows what the antenna does between bands. Click the chart to move the marker.",
-    "#ZOOMING IN", "Turn the mouse wheel over the chart to zoom in or out at the mouse. Hold Shift and turn it to move left or right. When you stop, the NanoVNA measures the part you are looking at again, with points closer together. WHOLE RANGE goes back.",
+    "#ZOOMING IN", "Turn the mouse wheel over the chart to zoom in or out at the mouse. Hold Shift and turn it, or hold the right mouse button and drag, to move left or right. When you stop, the NanoVNA measures the part you are looking at again, with points closer together. WHOLE RANGE goes back.",
     "Over a wide group such as VHF / UHF the points are far apart, so a very narrow dip can be missed. Each part uses the calibration that covers it; bands without one are marked."],
   enter() { mRes = {}; mWide = {}; mZoom = mFine = null; }, leave() { mStop = true; mCtl?.abort(); this.dropFine(); },
   list: () => S.bands.filter((b) => b.group === mGroup),
@@ -231,7 +231,18 @@ VIEWS.multi = {
   mount() {
     if (mView === "sweep") {
       const pane = chartPane([h("button.key", { title: "Change the SWR scale", onclick: () => { scale = { 4: 10, 10: 2, 2: 4 }[scale]; show("multi", true); } }, `SWR 1–${scale}`), h("button.key", { id: "mfull", hidden: !mZoom, title: "Show every band again", onclick: () => this.zoomTo(null) }, "WHOLE RANGE"), this.views()], []);
-      pane.querySelector("#plot").addEventListener("wheel", (e) => this.wheel(e), { passive: false });
+      const plot = pane.querySelector("#plot");
+      plot.addEventListener("wheel", (e) => this.wheel(e), { passive: false });
+      // Right button held down and dragged: slide along while zoomed in
+      plot.addEventListener("contextmenu", (e) => e.preventDefault());
+      plot.addEventListener("pointerdown", (e) => {
+        if (e.button !== 2 || !mZoom || !geo) return;
+        e.preventDefault(); plot.setPointerCapture(e.pointerId); plot.classList.add("panning");
+        const x0 = e.clientX, [a0, b0] = mZoom, [lo, hi] = this.span(), w = b0 - a0;
+        const move = (m) => { const p = Math.max(lo, Math.min(hi - w, a0 - (m.clientX - x0) / geo.pw * w)); this.zoomTo([p, p + w]); };
+        const end = () => { plot.classList.remove("panning"); plot.removeEventListener("pointermove", move); plot.removeEventListener("pointerup", end); plot.removeEventListener("pointercancel", end); };
+        plot.addEventListener("pointermove", move); plot.addEventListener("pointerup", end); plot.addEventListener("pointercancel", end);
+      });
       pane.append(h("div.chips", { id: "chips" })); return pane;
     }
     return h("div.wide", h("div.tabs", this.tabs(), h("div.tools", this.views())),

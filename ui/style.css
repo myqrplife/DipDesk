@@ -51,6 +51,7 @@ nav button small.good { color: var(--good); } nav button small.warn { color: var
 .dev b { display: block; color: var(--strong); font-size: 16px; }
 .dev .key { margin-top: 10px; width: 100%; height: 36px; }
 nav button.off { opacity: .4; }
+#plot.panning, #plot.panning * { cursor: grabbing !important; }
 .refbox { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); cursor: pointer; } .refbox input { width: 18px; height: 18px; accent-color: var(--accent); }
 .connect .acts .refbox, .filebar .refbox { margin-left: 8px; }
 .dev.refline { border-top: 1px dashed var(--edge); } .saved .filebar { display: flex; align-items: center; gap: 12px; }
