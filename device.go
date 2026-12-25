@@ -42,6 +42,7 @@ type Device struct {
 	Version   string
 	Board     string
 	MaxPoints int
+	MinPoints int
 	DevCal    bool // the H4 has a calibration of its own switched on
 	binary    bool
 	rawMask   bool // firmware can skip its calibration per scan
@@ -139,11 +140,11 @@ func (d *Device) command(line string, idle time.Duration) (string, error) {
 	return strings.TrimSpace(s), nil
 }
 
-var reLimit = regexp.MustCompile(`exceeds range\s+(\d+)`)
+var reLimit = regexp.MustCompile(`exceeds range\s+(?:(\d+)\s*-\s*)?(\d+)`)
 var reVer = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)
 
 func openDevice(p Port, name string) (*Device, error) {
-	d := &Device{port: p, PortName: name, MaxPoints: 101, battery: -1}
+	d := &Device{port: p, PortName: name, MaxPoints: 101, MinPoints: 2, battery: -1}
 	if v2, err := d.isV2(); err != nil {
 		p.Close()
 		return nil, err
@@ -193,7 +194,11 @@ func openDevice(p Port, name string) (*Device, error) {
 	}
 	// Asking for far too many points names the limit and measures nothing
 	if r, _ := d.command("scan 1000000 2000000 50000", t); reLimit.MatchString(r) {
-		d.MaxPoints, _ = strconv.Atoi(reLimit.FindStringSubmatch(r)[1])
+		m := reLimit.FindStringSubmatch(r)
+		d.MaxPoints, _ = strconv.Atoi(m[2])
+		if m[1] != "" {
+			d.MinPoints, _ = strconv.Atoi(m[1])
+		}
 	}
 	if d.MaxPoints < 11 || d.MaxPoints > 5000 {
 		d.MaxPoints = 101
@@ -381,6 +386,14 @@ func (d *Device) Scan(ctx context.Context, f0, f1 float64, n, avg int, raw, want
 		s21 = make([]complex128, n)
 	}
 	chunks := (n + d.MaxPoints - 1) / d.MaxPoints
+	if d.MinPoints > 1 {
+		if maxC := n / d.MinPoints; maxC < chunks {
+			chunks = maxC
+		}
+		if chunks < 1 {
+			chunks = 1
+		}
+	}
 	k := complex(1/float64(avg), 0)
 	for c := 0; c < chunks; c++ {
 		a, b := c*n/chunks, (c+1)*n/chunks
