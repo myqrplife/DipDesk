@@ -254,10 +254,40 @@ function showHelp(v) { const close = sheet(h("h2", v.title), v.help.map((t) => t
 function ask(title, text, yes, go) { const close = sheet(h("h2", title), h("p", text), h("div.acts", h("button.key.main", { onclick: () => { close(); go(); } }, yes), h("button.key", { onclick: () => close() }, "CANCEL"))); }
 
 function pickBand() {
-  const close = sheet(h("h2", "Bands"), S.groups.map((g, gi) => [h("h4", g), h("div.bands", S.bands.filter((b) => b.group === gi).map((b) => {
-    const c = calFor(b.lo, b.hi);
-    return h("button", { className: b.id === set().band ? "sel" : "", onclick: () => { close(); setBand(b.id); } }, b.name, h("small", { className: c.kind === "ok" ? "" : "warn" }, c.kind === "ok" ? c.name : c.kind === "h4" ? "NanoVNA cal" : "no cal"));
-  }))]));
+  const edges = () => set().bandEdges || {};
+  const mhz = (hz) => (hz / 1e6).toFixed(hz >= 1e8 ? 3 : 5).replace(/0+$/, "").replace(/\.$/, "");
+  const parseMhz = (str) => { const v = parseFloat(String(str).trim().replace(",", ".")); return isFinite(v) && v > 0 ? v * 1e6 : NaN; };
+  const saveEdge = async (id, loHz, hiHz) => {
+    const next = { ...edges() };
+    if (loHz === null) delete next[String(id)];
+    else next[String(id)] = [loHz, hiHz];
+    await save({ bandEdges: next });
+    await refresh();
+    // Redraw the sheet so new effective lo/hi and RESET visibility are current,
+    // and the active band's sweep picks up the new range.
+    close(); pickBand();
+    if (id === set().band) { last = null; show(vName, true); restart(); }
+  };
+  const field = (val, onSet) => h("input", {
+    value: mhz(val), style: "width:72px;font-size:12px;padding:2px 4px;border:1px solid var(--edge);background:var(--bg);color:var(--strong);border-radius:3px",
+    onclick: (e) => e.stopPropagation(),
+    onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { e.target.value = mhz(val); e.target.blur(); } },
+    onchange: (e) => { const hz = parseMhz(e.target.value); if (!isFinite(hz)) { toast("Type a frequency in MHz, e.g. 14.1", true); e.target.value = mhz(val); return; } onSet(hz); }
+  });
+  const close = sheet(h("h2", "Bands"),
+    h("p.muted", { style: "margin:4px 0 14px;font-size:13px" }, "Click a band to pick it. Type new lo / hi to narrow it; RESET to go back to the ITU-region default."),
+    S.groups.map((g, gi) => [h("h4", g), h("div.bands", S.bands.filter((b) => b.group === gi).map((b) => {
+      const c = calFor(b.lo, b.hi), isCustom = !!edges()[String(b.id)];
+      return h("button", { className: (b.id === set().band ? "sel " : "") + (isCustom ? "custom" : ""), onclick: () => { close(); setBand(b.id); } },
+        b.name,
+        h("small", { className: c.kind === "ok" ? "" : "warn" }, c.kind === "ok" ? c.name : c.kind === "h4" ? "NanoVNA cal" : "no cal"),
+        h("div.edge", { onclick: (e) => e.stopPropagation() },
+          field(b.lo, (hz) => saveEdge(b.id, hz, b.hi)),
+          h("span", "–"),
+          field(b.hi, (hz) => saveEdge(b.id, b.lo, hz)),
+          h("span", "MHz"),
+          isCustom ? h("button.tiny", { onclick: (e) => { e.stopPropagation(); saveEdge(b.id, null, null); } }, "RESET") : null));
+    }))]));
 }
 async function setBand(id, stay) {
   if (compare && compare.band !== id) compare = null;

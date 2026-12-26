@@ -6,6 +6,7 @@ package main
 import (
 	"math"
 	"math/cmplx"
+	"strconv"
 )
 
 const (
@@ -38,7 +39,7 @@ type BandInfo struct {
 	Segs  [6][]Seg   `json:"segs"`  // where each of those modes sits in the band
 }
 
-func bandsFor(region int) []BandInfo {
+func bandsFor(region int, edges map[string][2]float64) []BandInfo {
 	if region < 1 || region > 3 {
 		region = 2
 	}
@@ -48,6 +49,9 @@ func bandsFor(region int) []BandInfo {
 			if int(o[0]) == i && int(o[1]) == region {
 				b.Lo, b.Hi = o[2], o[3]
 			}
+		}
+		if e, ok := edges[strconv.Itoa(i)]; ok {
+			b.Lo, b.Hi = e[0], e[1]
 		}
 		out[i].Band = b
 		out[i].Modes[0] = b.Lo + math.Floor((b.Hi-b.Lo)/2)
