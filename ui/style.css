@@ -102,9 +102,9 @@ button.cell:hover { background: var(--panel); }
 .field.plain { border-color: var(--edge); color: var(--text); text-align: left; }
 input.field { width: 140px; }
 select.field { text-align: left; } select.field option, select.field optgroup { background: var(--panel); color: var(--text); }
-.trim { display: flex; align-items: center; padding: 14px 20px 14px 24px; gap: 12px; }
+.trim { display: flex; flex-direction: column; align-items: flex-start; padding: 14px 20px 14px 24px; gap: 4px; }
 .trim strong { white-space: nowrap; font-size: 22px; color: var(--accent-text); line-height: 1.2; } .trim strong.good { color: var(--good); } .trim strong.warn { color: var(--warn); }
-.trim span { margin-left: auto; text-align: right; font-size: 14px; color: var(--muted); max-width: 150px; }
+.trim span { font-size: 14px; color: var(--muted); line-height: 1.3; }
 .note { padding: 14px 24px; color: var(--para); font-size: 15px; max-width: 68ch; }
 .note.warn { color: var(--warn); }
 
