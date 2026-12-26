@@ -1956,7 +1956,7 @@ private:
     objc::msg_send<id>(preferences, "setValue:forKey:"_sel, yes_value,
                        "DOMPasteAllowed"_str);
 
-    auto ui_delegate = objc::autoreleased(create_webkit_ui_delegate());
+    auto ui_delegate = create_webkit_ui_delegate(); // DipDesk: kept, because WKWebView does not retain it
     objc::msg_send<void>(m_webview, "initWithFrame:configuration:"_sel,
                          CGRectMake(0, 0, 0, 0), config);
     objc::msg_send<void>(m_webview, "setUIDelegate:"_sel, ui_delegate);
