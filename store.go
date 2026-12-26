@@ -32,6 +32,9 @@ type Settings struct {
 	ChartHi  float64 `json:"chartHi"`
 	FilterLo float64 `json:"filterLo"`
 	FilterHi float64 `json:"filterHi"`
+	// Antenna Check trim model, kept in sync with NanoVNA-DipStick firmware's
+	// Antenna Trim feature. Empty string means "Off" — only the percent shows.
+	AntType string `json:"antType"` // "", "dipole", "vertical", "endfed", "loop"
 }
 
 func defaultSettings() Settings {
@@ -66,6 +69,11 @@ func (s *Settings) clean() {
 	}
 	if s.Avg < 1 || s.Avg > 32 {
 		s.Avg = 1
+	}
+	switch s.AntType {
+	case "", "dipole", "vertical", "endfed", "loop":
+	default:
+		s.AntType = ""
 	}
 }
 

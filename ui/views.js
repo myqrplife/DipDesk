@@ -119,6 +119,34 @@ function checkRows(s) {                       // readings for the screen and the
     tSwr: swrOf(s.s11[i], z0), best: fSwr(c.swr) + (c.dipBelow ? " at low edge" : c.dipAbove ? " at high edge" : " at " + fFreq(c.fDip)), z: fZ(zOf(s.s11[i])),
     width: c.bwValid ? (c.bwEdgeLo || c.bwEdgeHi ? ">" : "") + fFreq(c.bwHi - c.bwLo) : "none", edges: at(b.lo) + "  ·  " + at(b.hi) };
 }
+// Antenna Check trim model, kept in sync with NanoVNA-DipStick firmware's
+// Antenna Trim feature. Constants are the classic feet-per-MHz for a
+// resonant wire in free air (built-in ~0.95 velocity factor): 468 for a
+// half-wave (dipole or end-fed), 234 for a 1/4-wave vertical, 1005 for a
+// full-wave loop. `scale` is the fraction of the total length the operator
+// physically cuts/adds at one place; `where` says where.
+const ANT_TYPES = [
+  { id: "",         label: "Off" },
+  { id: "dipole",   label: "Dipole / inv-V",   ftMHz: 468,  scale: 0.5, where: "per end" },
+  { id: "vertical", label: "Vertical 1/4",     ftMHz: 234,  scale: 1,   where: "from the top" },
+  { id: "endfed",   label: "End-fed 1/2",      ftMHz: 468,  scale: 1,   where: "at the feed" },
+  { id: "loop",     label: "Loop (full-wave)", ftMHz: 1005, scale: 1,   where: "cut once" },
+];
+const antSpec = () => ANT_TYPES.find(t => t.id === (set().antType || "")) || ANT_TYPES[0];
+function fmtLen(m) {
+  if (set().metres) return m >= 1 ? m.toFixed(2) + " m" : (m * 100).toFixed(1) + " cm";
+  const inches = m * 39.3701;
+  return inches >= 12 ? (inches / 12).toFixed(1) + " ft" : inches.toFixed(1) + " in";
+}
+// Physical change to move fDip to target, from the antenna type's resonant
+// formula. change = length_ft * (dip - target)/target, where length_ft is
+// the chosen model's ftMHz / f_MHz_dip. Returns null when ANTENNA is Off.
+function trimLen(fDipHz, pct) {
+  const a = antSpec();
+  if (!a.ftMHz) return null;
+  const changeM = (a.ftMHz / (fDipHz / 1e6)) * (pct / 100) * a.scale * 0.3048;
+  return { amt: fmtLen(changeM), where: a.where };
+}
 function trimHint(s) {
   const c = s.check, t = target();
   if (s.cal.kind === "none") return ["NOT CALIBRATED", "warn", "Readings are rough. Calibrate first."];
@@ -128,7 +156,12 @@ function trimHint(s) {
   if (c.dipAbove) return ["▲ LENGTHEN", "", "dip is outside the sweep"];
   const r = c.fDip / t, pct = Math.abs(1 - r) * 100;
   if (pct < 0.3) return ["✓ ON TARGET", "good", ""];
-  return [(r < 1 ? "▼ SHORTEN " : "▲ LENGTHEN ") + pct.toFixed(1) + "%", "", `dip is ${fFreq(Math.abs(c.fDip - t))} ${r < 1 ? "below" : "above"} target`];
+  const dir = r < 1 ? "▼ SHORTEN " : "▲ LENGTHEN ";
+  const dipText = `dip is ${fFreq(Math.abs(c.fDip - t))} ${r < 1 ? "below" : "above"} target`;
+  const tl = trimLen(c.fDip, pct);
+  return tl
+    ? [dir + tl.amt + "  ·  " + pct.toFixed(1) + "%", "", tl.where + " · " + dipText]
+    : [dir + pct.toFixed(1) + "%", "", dipText];
 }
 const modeShade = () => ({ segs: band().segs[set().mode], modeName: S.modes[set().mode] });
 const refCurve = () => compare ? { ...compare } : last?.ref || null;
@@ -139,7 +172,7 @@ VIEWS.check = {
   help: ["The big number is the SWR at your target, rated GOOD, OK or HIGH and with up to five squares. BEST SWR is the lowest point of the sweep and where it is.",
     "#TARGET AND MODE", "MODE is what you'll use the band for. The target moves to that part of the band plan for your ITU region. Type in the target box for an exact frequency; press MODE to go back to the band plan.",
     "On the graph, the faint shading is the whole band and the stronger shading is the part for your mode, from the ARRL or IARU band plan. It is a guide to where the mode is used. Your license may allow less.",
-    "#TRIMMING", "SHORTEN: the dip is below your target, so the antenna is too long. LENGTHEN: it is too short. The percentage is how much to change the length, roughly: go in small steps.",
+    "#TRIMMING", "SHORTEN: the dip is below your target, so the antenna is too long. LENGTHEN: it is too short. Pick your antenna in the ANTENNA row and DipDesk turns the percent into a length to cut or add, using the classic wire constants (468 / f for a dipole or end-fed half-wave, 234 / f for a 1/4-wave vertical, 1005 / f for a full-wave loop, in feet — these already include the ~0.95 velocity factor of bare wire in air). A dipole shows how much per end; a vertical from the top; an end-fed at the feed; a loop in one cut. Units follow the SHOW FEET / SHOW METERS toggle in Cable Check. Leave ANTENNA on Off and only the percent shows.",
     "#KEYBOARD", "Left and right arrows move the marker (Shift for bigger steps). Up and down arrows step bands. M changes mode, S saves, Space pauses. Double-click the chart to put the marker back on the dip."],
   range: () => [band().lo, band().hi],
   job: () => bandSweep(...viewRange(band())),
@@ -151,6 +184,7 @@ VIEWS.check = {
       h("div.row", { "data-tip": "BAND" }, h("span", "BAND"), h("select.field", { id: "bandsel", "aria-label": "Band", onchange: async (e) => { await setBand(+e.target.value, true); $("bandsel")?.focus(); } }, bandOptions(set().band))),
       h("div.row", { "data-tip": "TARGET" }, h("span", "TARGET (MHz)"), freqField("target", target(), (f) => { S.target = f; V.update(); })),
       h("div.row", { "data-tip": "MODE" }, h("span", "MODE"), h("select.field", { id: "mode", onchange: (e) => { VIEWS.check.mode(+e.target.value); e.target.blur(); } }, S.modes.map((m, i) => band().modes[i] ? h("option", { value: i, selected: i === set().mode }, m) : null))),
+      h("div.row", { "data-tip": "ANTENNA" }, h("span", "ANTENNA"), h("select.field", { id: "ant", "aria-label": "Antenna type", onchange: async (e) => { await save({ antType: e.target.value }); V.update(); } }, ANT_TYPES.map(t => h("option", { value: t.id, selected: (set().antType || "") === t.id }, t.label)))),
       h("div.trim", { id: "trim" })), chartPane()];
   },
   async mode(m) { S.target = 0; await save({ mode: m }); const t = $("target"); t.value = t.defaultValue = String(target() / 1e6); $("mode").value = m; this.update(); },
