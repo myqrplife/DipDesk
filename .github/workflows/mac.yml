@@ -37,6 +37,39 @@ jobs:
         run: go test .
         env:
           DIPDESK_NO_BLE: "1" # a test program may not touch Bluetooth on macOS
+      - name: Set up Developer-ID signing and notary key (skipped if no secrets)
+        env:
+          # Any secret not set in the repo is the empty string here. With none set
+          # each block below is skipped, and the build ad-hoc signs as before.
+          # See installer/mac/signing.md for what each secret holds.
+          MACOS_SIGN_CERT_P12_BASE64:     ${{ secrets.MACOS_SIGN_CERT_P12_BASE64 }}
+          MACOS_SIGN_CERT_PASSWORD:       ${{ secrets.MACOS_SIGN_CERT_PASSWORD }}
+          MACOS_SIGN_IDENTITY:            ${{ secrets.MACOS_SIGN_IDENTITY }}
+          MACOS_NOTARY_API_KEY_P8_BASE64: ${{ secrets.MACOS_NOTARY_API_KEY_P8_BASE64 }}
+          MACOS_NOTARY_API_KEY_ID:        ${{ secrets.MACOS_NOTARY_API_KEY_ID }}
+          MACOS_NOTARY_API_KEY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_API_KEY_ISSUER_ID }}
+        run: |
+          if [ -n "$MACOS_SIGN_CERT_P12_BASE64" ]; then
+            kc="$RUNNER_TEMP/build.keychain"
+            kcpwd=$(uuidgen)
+            security create-keychain -p "$kcpwd" "$kc"
+            security set-keychain-settings -lut 21600 "$kc"
+            security unlock-keychain -p "$kcpwd" "$kc"
+            security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+            p="$RUNNER_TEMP/cert.p12"
+            printf '%s' "$MACOS_SIGN_CERT_P12_BASE64" | base64 -d > "$p"
+            security import "$p" -k "$kc" -P "$MACOS_SIGN_CERT_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kcpwd" "$kc" >/dev/null
+            rm -f "$p"
+            echo "MACOS_SIGN_IDENTITY=$MACOS_SIGN_IDENTITY" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$MACOS_NOTARY_API_KEY_P8_BASE64" ]; then
+            kp="$RUNNER_TEMP/notary.p8"
+            printf '%s' "$MACOS_NOTARY_API_KEY_P8_BASE64" | base64 -d > "$kp"
+            echo "MACOS_NOTARY_API_KEY_PATH=$kp"                                 >> "$GITHUB_ENV"
+            echo "MACOS_NOTARY_API_KEY_ID=$MACOS_NOTARY_API_KEY_ID"              >> "$GITHUB_ENV"
+            echo "MACOS_NOTARY_API_KEY_ISSUER_ID=$MACOS_NOTARY_API_KEY_ISSUER_ID" >> "$GITHUB_ENV"
+          fi
       - name: Build DipDesk.app and the .dmg
         run: sh installer/mac/build-mac.sh
       - uses: actions/upload-artifact@v5
