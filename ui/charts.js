@@ -279,3 +279,37 @@ function sparkline(cv, s11, z0) {
   c.strokeStyle = p.trace; c.lineWidth = 2; c.beginPath();
   s11.forEach((g, i) => { const X = i / (s11.length - 1) * w, Y = y(swrOf(g, z0)); i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.stroke();
 }
+
+// TDR: impedance (o.view "z") or reflection ("imp") against distance along the line.
+function drawTdr(c, w, h, p, t, o) {
+  const L = 58, R = 20, T = 18, B = 34, pw = w - L - R, ph = h - T - B, n = t.z.length;
+  const zv = o.view === "z", vals = zv ? t.z : t.imp;
+  let lo, hi, ticks, fmt;
+  if (zv) { // 0 to 150 ohms, more if the line goes higher before its end
+    const top = Math.min(1000, Math.max(150, ...vals.slice(0, Math.max(2, Math.round(n * .98))).filter((v) => v < 2000)));
+    hi = top > 300 ? 500 : top > 150 ? 300 : 150; lo = 0;
+    const st = hi === 150 ? 25 : hi === 300 ? 50 : 100; ticks = []; for (let v = 0; v <= hi; v += st) ticks.push(v); fmt = (v) => v + " Ω";
+  } else {
+    const m = Math.max(0.1, ...vals.map(Math.abs)); hi = m > 0.5 ? 1 : m > 0.2 ? 0.5 : m > 0.1 ? 0.2 : 0.1; lo = -hi;
+    ticks = [-hi, -hi / 2, 0, hi / 2, hi]; fmt = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(hi < 0.5 ? 2 : 1);
+  }
+  const x = (i) => L + i / (n - 1) * pw, y = (v) => T + ph - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * ph;
+  c.fillStyle = p.bg; c.fillRect(0, 0, w, h); c.font = `14px ${FONT}`; c.lineWidth = 1;
+  c.textBaseline = "middle"; c.textAlign = "right";
+  for (const v of ticks) { c.fillStyle = v === 0 && !zv ? p.edge : p.rule; c.fillRect(L, Math.round(y(v)), pw, 1); c.fillStyle = p.muted; c.fillText(fmt(v), L - 8, y(v)); }
+  if (zv) { c.save(); c.strokeStyle = p.good; c.setLineDash([6, 5]); c.globalAlpha = .7; c.beginPath(); c.moveTo(L, y(50)); c.lineTo(L + pw, y(50)); c.stroke(); c.restore(); }
+  const st = niceStep(o.dmax, Math.max(3, Math.min(10, pw / 90)));
+  c.textAlign = "center"; c.textBaseline = "top";
+  for (let d = 0; d <= o.dmax + 1e-9; d += st) {
+    const xx = L + d / o.dmax * pw; c.fillStyle = p.rule; c.fillRect(Math.round(xx), T, 1, ph);
+    if (xx < w - R - 30) { c.fillStyle = p.muted; c.fillText(+d.toFixed(2) + "", xx, T + ph + 9); }
+  }
+  c.fillStyle = p.muted; c.textAlign = "right"; c.fillText(o.unit, w - R, T + ph + 9);
+  c.strokeStyle = p.edge; c.strokeRect(L + .5, T + .5, pw, ph);
+  const a = { L, T, pw, ph };
+  for (const f of o.feats || []) if (f.kind !== "echo") vline(c, a, x(f.i), f.kind === "short" || f.kind === "open" ? p.warn : p.accent, [3, 4], 1.2);
+  trace(c, a, n, x, (i) => y(vals[i]), p.trace, 2);
+  const mk = o.mk;
+  if (mk != null) { vline(c, a, x(mk), p.strong); dot(c, x(mk), y(vals[mk]), p); }
+  return { L, T, pw, ph, x, y, vals };
+}

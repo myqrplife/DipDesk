@@ -145,7 +145,7 @@ async function watch() {
 }
 
 // ---------------------------------------------------------------- chrome
-const MENU = [["check", "Antenna Check"], ["multi", "Multi-band Scan"], ["tune", "Tune Mode"], ["charts", "Charts"], ["cable", "Cable Check"], ["coax", "Coax Test"], ["filter", "Filter / S21"], ["loss", "Loss / Gain"], ["choke", "Choke Check"], ["saved", "Saved Results"], ["cal", "Calibrate"], ["settings", "Settings"]];
+const MENU = [["check", "Antenna Check"], ["multi", "Multi-band Scan"], ["tune", "Tune Mode"], ["charts", "Charts"], ["cable", "Cable Check"], ["tdr", "TDR"], ["coax", "Coax Test"], ["filter", "Filter / S21"], ["loss", "Loss / Gain"], ["choke", "Choke Check"], ["saved", "Saved Results"], ["cal", "Calibrate"], ["settings", "Settings"]];
 
 function calFor(lo, hi) {                     // what would be used for lo..hi
   if (S.file) return S.file.f1 >= lo && S.file.f0 <= hi ? { kind: "ok", name: "file", thru: S.file.s21 } : { kind: "none" };
@@ -163,7 +163,7 @@ function swap(node, kids, extra = "") {
 
 function drawSide() {
   const bc = calFor(band().lo, band().hi);
-  const info = { check: band().name, multi: "", tune: fFreq(set().tuneF), charts: "", cable: set().customVf ? "VF " + set().customVf.toFixed(2) : S.coax[set().coax].name, coax: "Z0, VF", filter: "", loss: band().name, choke: "PORT 2", saved: S.saved ? S.saved + " saved" : "none",
+  const info = { check: band().name, multi: "", tune: fFreq(set().tuneF), charts: "", cable: set().customVf ? "VF " + set().customVf.toFixed(2) : S.coax[set().coax].name, tdr: "", coax: "Z0, VF", filter: "", loss: band().name, choke: "PORT 2", saved: S.saved ? S.saved + " saved" : "none",
     cal: !S.cals.length ? ["START HERE", "warn"] : bc.kind === "ok" ? ["OK", "good"] : ["NEEDED", "warn"], settings: "" };
   if (S.file) for (const k of Object.keys(VIEWS)) if (VIEWS[k].device) info[k] = "";
   const d = S.device;
@@ -310,6 +310,10 @@ function readAt() {
     const ago = Math.round((Date.now() - tWhen[i]) / 1000);
     return { title: fFreq(set().tuneF), rows: [["SWR", fSwr(tHist[i])], ["When", ago < 1 ? "now" : ago < 60 ? ago + " s ago" : Math.floor(ago / 60) + " min " + ago % 60 + " s ago"]],
       pts: [abs([58 + i / 239 * w, hh - 20 - (Math.min(4, tHist[i]) - 1) / 3 * (hh - 40)])], line: [b.top + 20, hh - 40] };
+  }
+  if (cv.tdr && cv.geo && tdr) { // TDR: distance, impedance and reflection under the mouse
+    const g = cv.geo; if (mx < g.L || mx > g.L + g.pw) return null; const i = Math.max(0, Math.min(tdr.z.length - 1, cv.tdr.at(mx))), z = tdr.z[i];
+    return { title: len(tdrM(i)).join(" ") + " along the line", rows: [["Impedance", z >= 1000 ? "> 1 kΩ" : z.toFixed(1) + " Ω"], ["Reflection", tdr.imp[i].toFixed(3)]], pts: [abs([g.x(i), g.y(g.vals[i])])], line: [b.top + g.T, g.ph] };
   }
   if (cv.spark) {
     const s = cv.spark, i = Math.max(0, Math.min(s.s11.length - 1, Math.round(mx / b.width * (s.s11.length - 1))));

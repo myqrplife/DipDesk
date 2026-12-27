@@ -45,6 +45,7 @@ var simParts = [][2]string{
 	{"cable-open", "50 ft RG-58, end open"}, {"cable-short", "50 ft RG-58, end shorted"},
 	{"cable75-open", "20 ft RG-6, end open"}, {"cable75-short", "20 ft RG-6, end shorted"},
 	{"lowpass", "30 MHz low-pass filter"}, {"bandpass", "20m band-pass filter"}, {"atten20", "20 dB attenuator"},
+	{"tdr-test", "Coax with a 75 ohm patch: 4 m, 2 m of 75 ohm, 10 m, open"},
 	{"choke", "Choke, on clip leads"}, {"leads-joined", "Clip leads, clipped together"}, {"leads-apart", "Clip leads, parted"},
 }
 
@@ -268,6 +269,15 @@ func partS(part string, f float64) (complex128, complex128) {
 		return 0, 0
 	case "thru":
 		return 0, cmplx.Rect(1, 0)
+	case "tdr-test": // impedance changes at 4 m and 6 m, open at 16 m
+		zin := func(zl complex128, z0, length, vf, dbPerM100 float64) complex128 { // the far end seen through a line
+			loss := dbPerM100 * math.Sqrt(f/100e6) * length
+			g := (zl - complex(z0, 0)) / (zl + complex(z0, 0)) * cmplx.Rect(math.Pow(10, -2*loss/20), -4*math.Pi*f*length/(cMps*vf))
+			return complex(z0, 0) * (1 + g) / (1 - g)
+		}
+		z := zin(1e12, 50, 10, 0.66, 0.148)
+		z = zin(z, 75, 2, 0.66, 0.148)
+		return toG(zin(z, 50, 4, 0.66, 0.148)), 0
 	case "cable-open":
 		return line(50, 15.24, 0.66, 0.148, 1), 0
 	case "cable-short":

@@ -1,4 +1,4 @@
-# DipDesk 0.6.1
+# DipDesk 0.7.0
 
 A Windows, Mac and Linux app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, and should work with the NanoVNA V2 family (S-A-A-2, SAA-2N, V2 Plus) and the LiteVNA as they come, so there is nothing to flash.
 
@@ -97,6 +97,7 @@ New in 0.5.0, and **not yet tested on real hardware**. An ESP32-S3 board with th
 | Tune Mode | One frequency, live, with a meter and history |
 | Charts | SWR, Smith, R + jX, return loss, over a band or any range |
 | Cable Check | Length, loss on every band, distance to a short |
+| TDR | Impedance along a cable from a pulse worked out from one sweep: where a connector, splice, a different cable, a short or the open end is |
 | Coax Test | A cable's impedance and velocity factor |
 | Filter / S21 | Filter type, -3 dB points, insertion loss |
 | Loss / Gain | What gets from PORT 1 to PORT 2 on the band in use, or wide, in dB |
@@ -128,7 +129,7 @@ Install Go 1.22 or later, then run in this folder:
 
 To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis.sourceforge.io) 3 that includes the 64-bit target, run:
 
-    makensis -DVERSION=0.6.1 installer/dipdesk.nsi
+    makensis -DVERSION=0.7.0 installer/dipdesk.nsi
 
 To make the Debian packages, on Linux, run:
 

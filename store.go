@@ -32,10 +32,12 @@ type Settings struct {
 	ChartHi  float64 `json:"chartHi"`
 	FilterLo float64 `json:"filterLo"`
 	FilterHi float64 `json:"filterHi"`
+	TDRRange float64 `json:"tdrRange"` // meters of line TDR looks along
+	TDRWin   int     `json:"tdrWin"`   // 0 normal, 1 sharp, 2 smooth
 }
 
 func defaultSettings() Settings {
-	return Settings{Ref: 50, Region: 2, Band: 5, Points: 401, Avg: 1, AutoConn: true, Tips: true, Readout: true, TuneF: 14.2e6, FilterLo: 1.5e6, FilterHi: 100e6}
+	return Settings{Ref: 50, Region: 2, Band: 5, Points: 401, Avg: 1, AutoConn: true, Tips: true, Readout: true, TuneF: 14.2e6, FilterLo: 1.5e6, FilterHi: 100e6, TDRRange: 30.48}
 }
 
 func (s *Settings) clean() {
@@ -51,6 +53,12 @@ func (s *Settings) clean() {
 	}
 	if s.Mode < 0 || s.Mode >= len(modeNames) {
 		s.Mode = 0
+	}
+	if s.TDRRange < 5 || s.TDRRange > 400 {
+		s.TDRRange = d.TDRRange
+	}
+	if s.TDRWin < 0 || s.TDRWin > 2 {
+		s.TDRWin = 0
 	}
 	if s.Theme < 0 || s.Theme > 4 {
 		s.Theme = 0

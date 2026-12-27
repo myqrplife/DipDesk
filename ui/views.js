@@ -93,7 +93,7 @@ function paint(o) {
   if (!last) { c.fillStyle = p.muted; c.font = `18px ${FONT}`; c.textAlign = "center"; c.fillText(o.empty || sweepErr || (S.connected ? "Sweeping…" : ""), w / 2, hh / 2); geo = null; return; }
   geo = drawChart(c, w, hh, p, last, o); geo.o = o;
 }
-addEventListener("resize", () => V?.chart && V.update?.());
+addEventListener("resize", () => (V?.chart || V === VIEWS.tdr) && V.update?.());
 document.fonts?.addEventListener?.("loadingdone", () => V?.chart && S && V.update?.());
 
 const chartOpts = (extra) => ({ kind, scale, z0: set().ref, mk: markIndex(), ...extra });
@@ -390,6 +390,71 @@ VIEWS.cable = {
     const lines = [["Length (m)", m.toFixed(3)], ["Velocity factor", vfNow()], ["Far end", cab.cable.short ? "short" : "open"], [], ["Band", "Frequency (Hz)", "Loss (dB)"], ...cab.table.map((t) => [t.name, t.f, p(t.loss)])];
     try { savedTo(await api("savecsv", { name: (S.demo ? "DEMO-" : "") + "cable-loss", text: lines.map((l) => l.join(",")).join("\r\n") + "\r\n" })); } catch (e) { toast(e.message, true); }
   }, { disabled: !cab || cab.cal === "none" }], ["MEASURE", async () => { cabBusy = true; show("cable", true); const r = await once("cable", {}); cabBusy = false; if (r) cab = r; if (vName === "cable") show("cable", true); }, { main: true }]],
+};
+
+// ---------------------------------------------------------------- TDR
+let tdr = null, tdrBusy = false, tdrView = "z", tdrMk = null;
+const TDR_RANGES = [[15.24, "50 ft · 15 m"], [30.48, "100 ft · 30 m"], [100.58, "330 ft · 100 m"], [304.8, "1000 ft · 300 m"]];
+const TDR_WINDOWS = [["NORMAL", 6], ["SHARP", 0], ["SMOOTH", 13]];
+const tdrM = (i) => i * tdr.dt * vfNow() * 299792458;              // sample to meters along the line
+const tdrKind = (f) => ({ short: "Short", open: "Open end", change: `${Math.round(f.zto)} Ω from here`, bump: "Bump", echo: "Echo" })[f.kind];
+const tdrWhat = (f) => ({ short: "the line is shorted or crushed here", open: "the end of the line, or a break",
+  change: `impedance changes from ${Math.round(f.zfrom)} to ${Math.round(f.zto)} Ω: a different coax, or a bad adapter`,
+  bump: `return loss ${(-20 * Math.log10(Math.max(Math.abs(f.peak), 1e-4))).toFixed(1)} dB: a connector, a splice, or damage`,
+  echo: "beyond the end of the line: the pulse bouncing back and forth, not more coax" })[f.kind];
+const tdrEnd = () => tdr?.features?.find((f) => f.kind === "short" || f.kind === "open") || tdr?.features?.filter((f) => f.kind !== "echo").pop() || null;
+VIEWS.tdr = {
+  title: "TDR", needs: true,
+  help: ["Time-domain reflectometry: what a short pulse sent down the coax would bring back, worked out from a sweep. It shows where along the line the impedance changes, and where there are faults.",
+    "Connect the coax to PORT 1. Choose its type, so distances come out right, and a range a little longer than the line. Then press MEASURE.",
+    "IMPEDANCE shows the line's impedance along its length: flat at 50 Ω for good 50 Ω coax, down to 0 at a short, up high at an open end. REFLECTION shows each place that sends some of the pulse back.",
+    "Longer ranges see farther but less sharply. WINDOW: SHARP tells close things apart, SMOOTH rings least. ECHO in the list means past the end of the line: the pulse bouncing back and forth. Calibrate TDR for the truest impedances."],
+  mount() {
+    const r = tdr, again = () => show("tdr", true), noCal = r && r.cal.kind === "none", far = tdrEnd();
+    const cv = h("canvas", { id: "tdrplot", "aria-label": "TDR chart. Left and right arrow keys move the marker." });
+    const pick = (e) => { if (!tdr || !cv.geo) return; const b = cv.getBoundingClientRect(), g = cv.geo; tdrMk = Math.max(0, Math.min(tdr.z.length - 1, Math.round((e.clientX - b.left - g.L) / g.pw * (tdr.z.length - 1)))); this.update(); };
+    cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); pick(e); });
+    cv.addEventListener("pointermove", (e) => { if (e.buttons) pick(e); });
+    const sel = (opts, cur, on) => h("select.field", { onchange: (e) => on(e.target.value) }, opts.map(([v, t]) => h("option", { value: v, selected: v === cur }, t)));
+    return [h("div.left", h("div.hero", h("div", h("label", far ? (far.kind === "short" ? "SHORT AT" : far.kind === "open" ? "LINE ENDS AT" : "FARTHEST CHANGE AT") : "TDR"),
+          tdrBusy ? h("div.num.word", "Measuring…") : far ? h("div.num", ...len(tdrM(far.i)).map((t, k) => k ? h("small", " " + t) : t)) : h("div.num.word", r ? "Nothing found" : "–"))),
+        h("div.row", h("span", "COAX"), coaxPicker(() => { again(); })),
+        h("div.row", h("span", "RANGE"), sel(TDR_RANGES.map(([m, t]) => [String(m), t]), String(set().tdrRange), async (v) => { await save({ tdrRange: +v }); again(); })),
+        h("div.row", h("span", "WINDOW"), sel(TDR_WINDOWS.map(([t], i) => [String(i), t]), String(set().tdrWin), async (v) => { await save({ tdrWin: +v }); again(); })),
+        h("div.list.tdrlist", (r?.features || []).map((f) => h("button.item", { onclick: () => { tdrMk = f.i; this.update(); }, title: tdrWhat(f) },
+          h("b", len(tdrM(f.i)).join(" ")), h("span", { className: f.kind === "short" || f.kind === "open" ? "warn" : f.kind === "echo" ? "muted" : "" }, tdrKind(f))))),
+        noCal ? h("p.note.warn", "Not calibrated: distances are right, but impedances aren't. Choose Calibrate, then TDR.")
+          : r && r.cal.kind === "h4" ? h("p.note.warn", "Uses the calibration stored on the NanoVNA. For the truest impedances, calibrate DipDesk's TDR range.")
+          : r ? h("p.note", `${r.file ? "Used" : "Swept"} ${r.points} points to ${(r.fmax / 1e6).toFixed(0)} MHz${r.file ? " from " + r.file : ""}. Tells apart things about ${len(299792458 * vfNow() / (2 * r.fmax) * [1.5, 1, 2][set().tdrWin]).join(" ")} apart.`) : h("p.note", "Press MEASURE.")),
+      h("div.right", h("div.tabs", { id: "tabs" }, [["z", "Impedance"], ["imp", "Reflection"]].map(([k, t]) => h("button", { role: "tab", "aria-selected": String(k === tdrView), onclick: () => { tdrView = k; again(); } }, t))),
+        h("div.plot", cv), h("div.marks", { id: "marks" }))];
+  },
+  update() {
+    const cv = $("tdrplot"); if (!cv) return;
+    const r = devicePixelRatio || 1, w = cv.clientWidth, hh = cv.clientHeight; if (!w || !hh) return;
+    cv.width = w * r; cv.height = hh * r; const c = cv.getContext("2d"); c.scale(r, r);
+    const p = palette();
+    if (!tdr) { c.fillStyle = p.bg; c.fillRect(0, 0, w, hh); c.fillStyle = p.muted; c.font = `18px ${FONT}`; c.textAlign = "center"; c.fillText(tdrBusy ? "Measuring…" : "Press MEASURE", w / 2, hh / 2); cv.geo = null; put("marks"); return; }
+    const ft = !set().metres, k = ft ? 3.28084 : 1;
+    cv.geo = drawTdr(c, w, hh, p, tdr, { view: tdrView, dmax: tdrM(tdr.z.length - 1) * k, unit: ft ? "ft" : "m", mk: tdrMk ?? tdrEnd()?.i, feats: tdr.features });
+    cv.tdr = { at: (x) => Math.round((x - cv.geo.L) / cv.geo.pw * (tdr.z.length - 1)) };
+    const i = tdrMk ?? tdrEnd()?.i ?? 0, z = tdr.z[i];
+    put("marks", box("DISTANCE", len(tdrM(i)).join(" ")), box("IMPEDANCE", z >= 1000 ? "> 1 kΩ" : z.toFixed(1) + " Ω"), box("REFLECTION HERE", tdr.imp[i].toFixed(3)),
+      box("RETURN LOSS HERE", (-20 * Math.log10(Math.max(Math.abs(tdr.imp[i]), 1e-4))).toFixed(1) + " dB"), box("TIME, ONE WAY", (i * tdr.dt * 1e9).toFixed(2) + " ns"));
+  },
+  onkey(key, go) { if (!tdr) return; if (key === "ArrowLeft" || key === "ArrowRight") go(() => { tdrMk = Math.max(0, Math.min(tdr.z.length - 1, (tdrMk ?? 0) + (key === "ArrowLeft" ? -1 : 1) * Math.max(1, Math.round(tdr.z.length / 400)))); this.update(); }); },
+  keys() {
+    return [[set().metres ? "SHOW FEET" : "SHOW METERS", async () => { await save({ metres: !set().metres }); show("tdr", true); }], null,
+      ["CSV", async () => {
+        const lines = [["Distance (m)", "Time one way (ns)", "Impedance (ohm)", "Reflection"], ...tdr.z.map((z, i) => [tdrM(i).toFixed(3), (i * tdr.dt * 1e9).toFixed(3), z.toFixed(2), tdr.imp[i].toFixed(4)])];
+        try { savedTo(await api("savecsv", { name: (S.demo ? "DEMO-" : "") + "tdr", text: `# Velocity factor ${vfNow()}\r\n` + lines.map((l) => l.join(",")).join("\r\n") + "\r\n" })); } catch (e) { toast(e.message, true); }
+      }, { disabled: !tdr }],
+      ["MEASURE", async () => {
+        tdrBusy = true; show("tdr", true);
+        const r = await once("tdr", { range: set().tdrRange, vf: vfNow(), beta: TDR_WINDOWS[set().tdrWin][1] });
+        tdrBusy = false; if (r) { tdr = r; tdrMk = null; } if (vName === "tdr") show("tdr", true);
+      }, { main: true }]];
+  },
 };
 
 // ---------------------------------------------------------------- Coax Test

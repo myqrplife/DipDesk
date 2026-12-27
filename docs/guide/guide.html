@@ -105,6 +105,7 @@
 <tr><td>HF all bands</td><td>1.5 to 31 MHz</td><td>160m to 10m, CB, Cable Check and Coax Test</td></tr>
 <tr><td>VHF / UHF</td><td>45 to 475 MHz</td><td>6m to 70cm, airband, marine, GMRS, LoRa 433</td></tr>
 <tr><td>LoRa / 33cm</td><td>800 to 1000 MHz</td><td>LoRa 868 and 915, 33cm, ADS-B 978</td></tr>
+<tr><td>TDR</td><td>0.05 to 1500 MHz</td><td>The TDR screen. It needs this wide, closely spaced calibration of its own.</td></tr>
 <tr><td>One band only</td><td>The band you pick</td><td>More exact readings in one band. Also 23cm and ADS-B 1090, which the ranges above don't reach.</td></tr>
 <tr><td>Custom range</td><td>What you type</td><td>Filters and anything else, from 50 kHz to 1500 MHz</td></tr></table>
 <h3 style="break-before:page">Step by step</h3>
@@ -179,6 +180,14 @@
 <p>Cable Check needs the <b>HF all bands</b> calibration. Add <b>VHF / UHF</b> for those bands and for better accuracy on short cables, and <b>LoRa / 33cm</b> for 868 and 915 MHz. For 23cm, calibrate it under One band only.</p>
 <table><thead><tr><th style="width:3.4in">Coax types in the list</th><th>Velocity factor</th></tr></thead>{{coax}}</table>
 <p>Yours isn't listed? Choose <b>Custom VF</b> and type the figure from its data sheet, or measure it with Coax Test. Foam and solid versions of the same type can differ.</p>
+
+<h2 id="tdr" data-toc="TDR" data-sub="Where along the coax things change">TDR</h2>
+<p class="lead">Time-domain reflectometry: what a short pulse sent down the coax would bring back, worked out from one wide sweep. It shows where along the line the impedance changes, so you can find a bad connector, a crushed spot, a piece of the wrong coax, or the end of the line.</p>
+<figure><img src="img/tdr.png" alt="TDR"><figcaption>A demo cable: 13 ft (4 m) of 50 Ω coax, 6.6 ft (2 m) of 75 Ω, then 33 ft (10 m) of 50 Ω with an open end. The orange line is the open end; the white square is the marker.</figcaption></figure>
+<ol><li>Calibrate <b>TDR</b> once, at the end of any cable or adapter you'll leave in place. The NanoVNA's own calibration works too, but impedances come out less exact.</li><li>Connect the coax to PORT 1. Choose its type, so distances come out right, and a <b>RANGE</b> a little longer than the line.</li><li>Press <span class="k">MEASURE</span>. Click a place in the list, or on the graph, to move the marker there. The arrow keys move it too.</li></ol>
+<h3 style="break-before:page">Understanding the result</h3>
+<ul><li><b>Impedance</b> shows the line's impedance along its length: flat at 50 Ω for good 50 Ω coax, a step where a different cable starts, near 0 at a short and high at an open end. A small bump is a connector or a splice.</li><li><b>Reflection</b> shows each place that sends some of the pulse back: up for higher impedance, down for lower.</li><li>The list names each place found. <b>Echo</b> means beyond the end of the line: the pulse bouncing back and forth, not more coax.</li><li>Longer ranges see farther but less sharply; the note under the list says how close two things can be and still be told apart. <b>WINDOW</b>: SHARP tells close things apart, SMOOTH rings least.</li></ul>
+<div class="box"><p><b>Distances are only as good as the velocity factor.</b> If the end shows up in the wrong place on a cable you know, measure its velocity factor with Coax Test. Loss also makes features far down a long line look smaller and wider. TDR also works on a Touchstone file that starts low and has evenly spaced points.</p></div>
 
 <h2 id="coax" data-toc="Coax Test" data-sub="What is this unmarked cable?">Coax Test</h2>
 <p class="lead">Finds a cable's impedance and, if you know its length, its velocity factor.</p>
@@ -316,6 +325,7 @@
 <tr><td>Resonant</td><td>Having no reactance, so the impedance is a pure resistance. The best SWR is usually close by, but not always at the same frequency.</td></tr>
 <tr><td>Return loss</td><td>How much weaker the reflected signal is than the one sent, in dB. Higher is better.</td></tr>
 <tr><td>Velocity factor (VF)</td><td>The speed of a signal in a cable compared with the speed of light. 0.66 means 66%.</td></tr>
+<tr><td>TDR</td><td>Time-domain reflectometry: finding where along a cable the impedance changes, from the echoes of a pulse. DipDesk works it out from a sweep.</td></tr>
 <tr><td>S11</td><td>The signal that bounces back to PORT 1.</td></tr>
 <tr><td>S21</td><td>The signal that gets through from PORT 1 to PORT 2.</td></tr>
 <tr><td>Common-mode choke</td><td>Coax wound on a ferrite core or into a coil, so currents on the outside of the shield are blocked. It keeps RF off the feedline and out of the shack.</td></tr>

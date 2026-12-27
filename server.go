@@ -27,7 +27,7 @@ import (
 
 const (
 	appName    = "DipDesk"
-	appVersion = "0.6.1"
+	appVersion = "0.7.0"
 )
 
 //go:embed ui
@@ -62,6 +62,7 @@ var calRanges = []CalRange{
 	{"HF ALL", "HF all bands", 1.5e6, 31e6, 401},
 	{"VHF/UHF", "VHF / UHF", 45e6, 475e6, 802},
 	{"LoRa/33cm", "LoRa / 33cm", 800e6, 1000e6, 401},
+	tdrCal,
 }
 
 type calSession struct {
@@ -208,6 +209,7 @@ func (a *App) handler() http.Handler {
 	api("multi", a.apiMulti)
 	api("wide", a.apiWide)
 	api("cable", a.apiCable)
+	api("tdr", a.apiTDR)
 	api("choke", a.apiChoke)
 	api("coax", a.apiCoax)
 	api("cal/begin", a.apiCalBegin)
