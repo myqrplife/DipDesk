@@ -27,6 +27,7 @@ type Sim struct {
 	closed   bool
 	slow     bool // take about as long as the real thing
 	maxPts   int
+	minPts   int // a NanoVNA-F V3 takes 11 to 201 and says so as a range
 	noBinary bool
 	noise    float64
 	rng      *rand.Rand
@@ -180,8 +181,12 @@ func (s *Sim) scan(a []string) {
 	}
 	if len(a) > 2 {
 		n = num(2)
-		if n <= 0 || n > s.maxPts {
-			s.out.WriteString(fmt.Sprintf("sweep points exceeds range %d\r\n", s.maxPts))
+		if n <= 0 || n > s.maxPts || n < s.minPts {
+			if s.minPts > 0 {
+				s.out.WriteString(fmt.Sprintf("sweep points exceeds range %d-%d\r\n", s.minPts, s.maxPts))
+			} else {
+				s.out.WriteString(fmt.Sprintf("sweep points exceeds range %d\r\n", s.maxPts))
+			}
 			return
 		}
 	}

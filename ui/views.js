@@ -654,5 +654,13 @@ VIEWS.settings = {
 // ---------------------------------------------------------------- start
 (async () => {
   try { await refresh(); } catch { document.body.textContent = "Open DipDesk from its own window."; return; }
+  fitScreen();
   await loadSaved(); show("check"); loop(); watch(); progressLoop();
 })();
+
+// A window bigger than the screen (a 1366 × 768 laptop) is brought inside it, where the browser allows.
+function fitScreen() {
+  const aw = screen.availWidth, ah = screen.availHeight;
+  if (!aw || !ah || (window.outerWidth <= aw + 8 && window.outerHeight <= ah + 8)) return;
+  try { window.moveTo(screen.availLeft || 0, screen.availTop || 0); window.resizeTo(Math.min(1360, aw), Math.min(860, ah)); } catch {}
+}

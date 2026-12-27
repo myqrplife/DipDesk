@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -200,7 +201,11 @@ func runWindow(url, data string) (opened, closed bool) {
 		if err != nil {
 			continue
 		}
-		cmd := exec.Command(exe, "--app="+url, "--user-data-dir="+profileDir(exe, data), "--class=dipdesk", "--window-size=1360,860",
+		size := "--window-size=1360,860"
+		if smallScreen() { // a 1366 × 768 laptop: fill the screen instead of spilling off it
+			size = "--start-maximized"
+		}
+		cmd := exec.Command(exe, "--app="+url, "--user-data-dir="+profileDir(exe, data), "--class=dipdesk", size,
 			"--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-sync", "--password-store=basic")
 		cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 		start := time.Now()
@@ -210,6 +215,24 @@ func runWindow(url, data string) (opened, closed bool) {
 		}
 	}
 	return false, false
+}
+
+var reScreen = regexp.MustCompile(`current (\d+) x (\d+)`)
+
+// smallScreen: under 1400 × 960, there's no room for the usual window with the
+// desktop's bars and the window's title. Asked of X (or XWayland) through xrandr.
+func smallScreen() bool {
+	b, err := exec.Command("xrandr", "--current").Output()
+	if err != nil {
+		return false
+	}
+	m := reScreen.FindStringSubmatch(string(b))
+	if m == nil {
+		return false
+	}
+	w, _ := strconv.Atoi(m[1])
+	h, _ := strconv.Atoi(m[2])
+	return w < 1400 || h < 960
 }
 
 // profileDir: a browser installed as a snap can only write in its own folder.

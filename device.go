@@ -42,6 +42,7 @@ type Device struct {
 	Version   string
 	Board     string
 	MaxPoints int
+	MinPoints int  // some take no fewer than this in one sweep (the NanoVNA-F V3: 11)
 	DevCal    bool // the H4 has a calibration of its own switched on
 	binary    bool
 	rawMask   bool // firmware can skip its calibration per scan
@@ -139,7 +140,8 @@ func (d *Device) command(line string, idle time.Duration) (string, error) {
 	return strings.TrimSpace(s), nil
 }
 
-var reLimit = regexp.MustCompile(`exceeds range\s+(\d+)`)
+// "sweep points exceeds range 401", or with the least as well: "… range 11-201"
+var reLimit = regexp.MustCompile(`exceeds range\s+(?:(\d+)\s*-\s*)?(\d+)`)
 var reVer = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)
 
 func openDevice(p Port, name string) (*Device, error) {
@@ -193,10 +195,15 @@ func openDevice(p Port, name string) (*Device, error) {
 	}
 	// Asking for far too many points names the limit and measures nothing
 	if r, _ := d.command("scan 1000000 2000000 50000", t); reLimit.MatchString(r) {
-		d.MaxPoints, _ = strconv.Atoi(reLimit.FindStringSubmatch(r)[1])
+		m := reLimit.FindStringSubmatch(r)
+		d.MaxPoints, _ = strconv.Atoi(m[2])
+		d.MinPoints, _ = strconv.Atoi(m[1])
 	}
 	if d.MaxPoints < 11 || d.MaxPoints > 5000 {
 		d.MaxPoints = 101
+	}
+	if d.MinPoints < 0 || d.MinPoints > d.MaxPoints || d.MinPoints > 1001 {
+		d.MinPoints = 0
 	}
 	if r, _ := d.command("sweep", t); len(strings.Fields(r)) == 3 {
 		d.oldSweep = strings.Join(strings.Fields(r), " ")
@@ -258,6 +265,37 @@ func (d *Device) Close() {
 		d.dead = errors.New("closed")
 	}
 	d.port.Close()
+}
+
+// scanSome measures n points, even fewer than the device takes at once: it then
+// sweeps more points, chosen so that every one asked for is among them.
+func (d *Device) scanSome(f0, f1 int64, n int, raw, want21 bool) (s11, s21 []complex128, err error) {
+	if n >= d.MinPoints {
+		return d.scanOnce(f0, f1, n, raw, want21)
+	}
+	step, m := 0, d.MinPoints
+	if n > 1 {
+		step = (d.MinPoints - 1 + n - 2) / (n - 1) // every step-th point of m is one asked for
+		m = (n-1)*step + 1
+	}
+	if m > d.MaxPoints {
+		return d.scanOnce(f0, f1, n, raw, want21)
+	}
+	a, b, err := d.scanOnce(f0, f1, m, raw, want21)
+	if err != nil {
+		return nil, nil, err
+	}
+	s11 = make([]complex128, n)
+	for i := range s11 {
+		s11[i] = a[i*step]
+	}
+	if b != nil {
+		s21 = make([]complex128, n)
+		for i := range s21 {
+			s21[i] = b[i*step]
+		}
+	}
+	return s11, s21, nil
 }
 
 // scanOnce measures up to MaxPoints points.
@@ -391,10 +429,10 @@ func (d *Device) Scan(ctx context.Context, f0, f1 float64, n, avg int, raw, want
 				return nil, nil, err
 			}
 			var r11, r21 []complex128
-			r11, r21, err = d.scanOnce(ca, cb, b-a, raw, want21)
+			r11, r21, err = d.scanSome(ca, cb, b-a, raw, want21)
 			if err != nil && d.dead == nil { // a garbled reply: clean up and try once more
 				if err = d.resync(); err == nil {
-					r11, r21, err = d.scanOnce(ca, cb, b-a, raw, want21)
+					r11, r21, err = d.scanSome(ca, cb, b-a, raw, want21)
 				}
 			}
 			if err != nil {

@@ -46,14 +46,15 @@ const nap = (ms) => new Promise((ok) => { const t = setTimeout(ok, ms); wake = (
 
 async function loop() {
   for (;;) {
-    const job = S?.connected && !paused && !busy && !(S.file && last) ? V?.job?.() : null; // a file doesn't change: once per view
+    const job = S?.connected && !paused && !busy && !choosing() && !(S.file && last) ? V?.job?.() : null; // a file doesn't change: once per view; nothing changes under an open list
     if (!job) { await nap(250); continue; }
     const g = gen; ctl = new AbortController();
     try {
       const r = await api("sweep", job, ctl.signal);
+      while (choosing() && g === gen) await nap(200); // a sweep that was under way when a list opened: shown once it closes
       if (g === gen) { last = r; sweepErr = ""; V.sweep?.(r); V.update?.(); drawStatus(); tipSync(); }
     } catch (e) {
-      if (g === gen && e.name !== "AbortError") { sweepErr = e.message; await refresh().catch(() => {}); if (!S.connected) lost(); else V.update?.(); drawAll(); await nap(1200); }
+      if (g === gen && e.name !== "AbortError") { const again = sweepErr === e.message; sweepErr = e.message; await refresh().catch(() => {}); if (!S.connected) lost(); else { V.update?.(); if (again) { drawSide(); drawStatus(); } else drawAll(); } await nap(1200); } // the same error again: nothing new to rebuild
     }
   }
 }
@@ -135,7 +136,7 @@ async function watch() {
         if (h4 && set().autoConnect && !userOff && triedPort !== h4.name) await connect(h4.name, true);
         else if (was !== JSON.stringify([p, r.ble]) && $("ports") && document.activeElement?.id !== "bridgeaddr") drawAll();
       } else if (S?.connected && !connecting) {
-        await refresh(); if (!S.connected) lost(); else { drawStatus(); drawSide(); }
+        await refresh(); if (!S.connected) lost(); else if (!choosing()) { drawStatus(); drawSide(); }
       }
       $("offline")?.remove();
     } catch { if (!$("offline")) document.body.append(h("div.box", { id: "offline", style: "position:fixed;left:40%;top:60px;background:var(--bg);z-index:20" }, "DipDesk has stopped. Close this window and start it again.")); }
@@ -203,7 +204,16 @@ function drawKeys() {
   swap($("keys"), k.map((q) => q ? h("button.key", { className: "key" + (q[2]?.main ? " main" : ""), disabled: !!q[2]?.disabled || busy, title: q[2]?.title || "", onclick: q[1] }, q[0]) : h("div.gap")));
   $("keys").hidden = !k.length;
 }
-function drawAll() { drawSide(); show(vName, true); }
+// A list someone has open (Points, Average, Band…) can close if anything on the
+// page changes under it; some browsers, such as Firefox, close it at the least
+// change. So while one has the focus, sweeping and redrawing wait.
+// The wait ends when a choice is made, when the list loses focus, or after 15 s
+// (a list closed without a change keeps the focus, and readings shouldn't stop for good).
+let choosingAt = 0;
+const choosing = () => { const e = document.activeElement; return e?.tagName === "SELECT" && $("screen").contains(e) && Date.now() - choosingAt < 15000; };
+for (const ev of ["pointerdown", "keydown", "focusin"]) document.addEventListener(ev, (e) => { if (e.target?.tagName === "SELECT") choosingAt = Date.now(); }, true);
+document.addEventListener("focusout", (e) => { if (e.target?.tagName === "SELECT") setTimeout(() => { if (!choosing() && S?.connected) { drawSide(); drawStatus(); V?.update?.(); } }); }, true);
+function drawAll() { if (choosing()) return; drawSide(); show(vName, true); }
 
 function show(name, keep) {
   if (!keep || name !== vName) { V?.leave?.(); last = null; marker = null; gen++; ctl?.abort(); if (name !== "check") compare = null; if (name !== vName) paused = false; }

@@ -242,3 +242,26 @@ func TestTuneAndCancel(t *testing.T) {
 	}
 	scan(t, d, 1e6, 2e6, 11, true, false)
 }
+
+// A NanoVNA-F V3 names its limits as a range, 11 to 201, and refuses fewer than 11.
+func TestPointRange(t *testing.T) {
+	s := newSim(false)
+	s.minPts, s.maxPts = 11, 201
+	d, err := openDevice(s, "SIM")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.MinPoints != 11 || d.MaxPoints != 201 {
+		t.Fatalf("limits %d-%d", d.MinPoints, d.MaxPoints)
+	}
+	s.noise = 0
+	for _, n := range []int{2, 3, 5, 7, 10, 11, 101, 202, 401, 1601} {
+		a, _ := scan(t, d, 14e6, 14.35e6, n, true, false)
+		for i := range a {
+			g, _ := s.measure(math.Round(freqAt(14e6, 14.35e6, n, i)), false)
+			if cmplx.Abs(a[i]-g) > 1e-6 {
+				t.Fatalf("%d points: point %d is %v, want %v", n, i, a[i], g)
+			}
+		}
+	}
+}
