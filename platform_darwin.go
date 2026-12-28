@@ -158,6 +158,7 @@ func documentsDir() string {
 // claim makes this the running copy. If DipDesk is already running, it returns
 // false and an address that opens the running one again.
 func claim(data string, app *App) (string, bool) {
+	running = app
 	if os.MkdirAll(data, 0o700) != nil {
 		return "", true
 	}
@@ -179,6 +180,8 @@ func claim(data string, app *App) (string, bool) {
 }
 
 var held *os.File
+
+var running *App // for quitting, which ends the program without returning to main
 
 func startURL(a *App) string { return a.ticket() }
 

@@ -8,6 +8,7 @@ package main
 #cgo CFLAGS: -x objective-c -fobjc-arc
 #cgo LDFLAGS: -framework Cocoa
 #import <Cocoa/Cocoa.h>
+extern void dipdeskQuit(void); // in quit_darwin.go
 
 // The menus a Mac app is expected to have: Quit, and Edit so Cmd-C, Cmd-V and the rest work in fields.
 static void dipdeskMenus(void) {
@@ -32,6 +33,8 @@ static void dipdeskMenus(void) {
 	[bar addItem:editItem];
 	[NSApp setMainMenu:bar];
 	[NSApp activateIgnoringOtherApps:YES];
+	[NSNotificationCenter.defaultCenter addObserverForName:NSApplicationWillTerminateNotification object:nil queue:nil
+		usingBlock:^(NSNotification *n) { dipdeskQuit(); }]; // quitting ends the program without returning from Run
 }
 */
 import "C"
