@@ -34,6 +34,9 @@ type Settings struct {
 	FilterHi float64 `json:"filterHi"`
 	TDRRange float64 `json:"tdrRange"` // meters of line TDR looks along
 	TDRWin   int     `json:"tdrWin"`   // 0 normal, 1 sharp, 2 smooth
+	// Antenna Check trim model, kept in sync with NanoVNA-DipStick firmware's
+	// Antenna Trim feature. Empty string means "Off" — only the percent shows.
+	AntType string `json:"antType"` // "", "dipole", "vertical", "endfed", "loop"
 }
 
 func defaultSettings() Settings {
@@ -74,6 +77,11 @@ func (s *Settings) clean() {
 	}
 	if s.Avg < 1 || s.Avg > 32 {
 		s.Avg = 1
+	}
+	switch s.AntType {
+	case "", "dipole", "vertical", "endfed", "loop":
+	default:
+		s.AntType = ""
 	}
 }
 
