@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -34,6 +35,9 @@ type Settings struct {
 	FilterHi float64 `json:"filterHi"`
 	TDRRange float64 `json:"tdrRange"` // meters of line TDR looks along
 	TDRWin   int     `json:"tdrWin"`   // 0 normal, 1 sharp, 2 smooth
+	// BandEdges narrows (or widens) a band's lo/hi, keyed by band id as a
+	// string. Nil means "no overrides, use the ITU-region default edges".
+	BandEdges map[string][2]float64 `json:"bandEdges"`
 }
 
 func defaultSettings() Settings {
@@ -74,6 +78,16 @@ func (s *Settings) clean() {
 	}
 	if s.Avg < 1 || s.Avg > 32 {
 		s.Avg = 1
+	}
+	for k, v := range s.BandEdges {
+		id, err := strconv.Atoi(k)
+		if err != nil || id < 0 || id >= len(bandTable) ||
+			v[0] < 1e4 || v[1] <= v[0] || v[1] > 1.5e9 {
+			delete(s.BandEdges, k)
+		}
+	}
+	if len(s.BandEdges) == 0 {
+		s.BandEdges = nil
 	}
 }
 
